@@ -1,11 +1,10 @@
-import React from "react";
 import { FaBell, FaUserCircle } from "react-icons/fa";
 
 function Navbar() {
 
   return (
 
-    <header className="flex h-16 items-center justify-between border-b bg-white px-8">
+    <header className="flex h-16 items-center justify-between border-b bg-white px-8 print:hidden">
 
       <div>
         <h2 className="text-xl font-semibold text-gray-800">

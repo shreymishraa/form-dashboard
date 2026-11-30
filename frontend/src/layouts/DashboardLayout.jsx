@@ -1,5 +1,3 @@
-import React from "react";
-
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
 
@@ -11,11 +9,11 @@ function DashboardLayout({ children }) {
 
       <Sidebar />
 
-      <div className="ml-64">
+      <div className="ml-64 print:ml-0">
 
         <Navbar />
 
-        <main className="p-8">
+        <main className="p-8 print:p-0">
 
           {children}
 

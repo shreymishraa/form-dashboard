@@ -1,7 +1,7 @@
-import React from "react";
 import { NavLink } from "react-router-dom";
 
 import {
+  FaCalendarAlt,
   FaHome,
   FaWpforms,
   FaChartBar,
@@ -12,8 +12,13 @@ function Sidebar() {
 
   const menuItems = [
     {
-      name: "Dashboard",
+      name: "Events",
       path: "/",
+      icon: <FaCalendarAlt />
+    },
+    {
+      name: "Data imports",
+      path: "/imports",
       icon: <FaHome />
     },
     {
@@ -34,7 +39,7 @@ function Sidebar() {
   ];
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-slate-900 p-5 text-white">
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-slate-900 p-5 text-white print:hidden">
 
       {/* Logo */}
       <h1 className="mb-10 text-2xl font-bold">
@@ -49,7 +54,7 @@ function Sidebar() {
           <NavLink
             key={item.name}
             to={item.path}
-            end={item.path === "/"}
+            end={item.path === "/" || item.path === "/imports"}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-lg px-4 py-3 transition ${
                 isActive

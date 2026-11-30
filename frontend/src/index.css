@@ -1,1 +1,42 @@
 @import "tailwindcss";
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  .event-dashboard {
+    max-width: none !important;
+  }
+
+  .event-dashboard article {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .event-dashboard section {
+    box-shadow: none !important;
+  }
+
+  .event-dashboard .registrations-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .event-dashboard table {
+    width: 100%;
+    font-size: 8pt;
+  }
+
+  .event-dashboard thead {
+    display: table-header-group;
+  }
+
+  .event-dashboard tbody tr {
+    break-inside: avoid;
+  }
+}
