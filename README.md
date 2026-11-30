@@ -1,6 +1,9 @@
 # Form Dashboard
 
 The project is organized as a React frontend and a Python analytics API backed by PostgreSQL:
+## Live Deployment
+- Frontend: https://form-dashboard-3.onrender.com
+- Backend API: https://form-dashboard-2.onrender.com
 
 - `frontend/` — React and Vite dashboard.
 - `backend/` — FastAPI service using pandas and NumPy for analytics.
