@@ -25,6 +25,11 @@ function Events() {
     axios
       .get("/api/events")
       .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error(
+            "The events API returned an invalid response. Check VITE_API_URL in the frontend deployment.",
+          );
+        }
         if (active) setEvents(data);
       })
       .catch((error) => {
