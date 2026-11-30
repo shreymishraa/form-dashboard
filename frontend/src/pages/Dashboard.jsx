@@ -278,6 +278,11 @@ function Dashboard({ activeDatasetId, setActiveDatasetId }) {
         `designation-merges-updated:${datasetId}`,
         new Date().toISOString(),
       );
+      window.dispatchEvent(
+        new CustomEvent("designation-merges-updated", {
+          detail: { datasetId },
+        }),
+      );
     } catch (error) {
       setDesignationMergeActionError(
         getErrorMessage(error, "Could not update designation merges."),

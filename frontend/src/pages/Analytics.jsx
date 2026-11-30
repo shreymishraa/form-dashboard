@@ -102,15 +102,26 @@ function Analytics({ datasetId }) {
     if (!datasetId) return undefined;
 
     const updatedKey = `designation-merges-updated:${datasetId}`;
-    function handleStorage(event) {
-      if (event.key !== updatedKey) return;
+    function refreshMergedDesignations() {
       setAnalysis(null);
       setPage(1);
       setDesignationMergeRevision((revision) => revision + 1);
     }
+    function handleStorage(event) {
+      if (event.key !== updatedKey) return;
+      refreshMergedDesignations();
+    }
+    function handleMergeUpdate(event) {
+      if (event.detail?.datasetId !== datasetId) return;
+      refreshMergedDesignations();
+    }
 
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener("designation-merges-updated", handleMergeUpdate);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("designation-merges-updated", handleMergeUpdate);
+    };
   }, [datasetId]);
 
   useEffect(() => {

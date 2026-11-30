@@ -1,4 +1,6 @@
 export const edLeadershipZohoFormStorageKey = "zoho-form-url:ed-leadership";
+export const customZohoFormsStorageKey = "zoho-custom-forms";
+export const hiddenDefaultZohoFormsStorageKey = "zoho-hidden-default-forms";
 
 export function isPublicZohoFormUrl(value) {
   try {
@@ -16,4 +18,45 @@ export function isPublicZohoFormUrl(value) {
   } catch {
     return false;
   }
+}
+
+export function getCustomZohoForms() {
+  try {
+    const saved = JSON.parse(
+      window.localStorage.getItem(customZohoFormsStorageKey) ?? "[]",
+    );
+    if (!Array.isArray(saved)) return [];
+    return saved.filter(
+      (form) =>
+        typeof form?.id === "string" &&
+        typeof form?.title === "string" &&
+        isPublicZohoFormUrl(form?.url),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomZohoForms(forms) {
+  window.localStorage.setItem(customZohoFormsStorageKey, JSON.stringify(forms));
+}
+
+export function getHiddenDefaultZohoForms() {
+  try {
+    const saved = JSON.parse(
+      window.localStorage.getItem(hiddenDefaultZohoFormsStorageKey) ?? "[]",
+    );
+    return Array.isArray(saved)
+      ? saved.filter((formId) => typeof formId === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHiddenDefaultZohoForms(formIds) {
+  window.localStorage.setItem(
+    hiddenDefaultZohoFormsStorageKey,
+    JSON.stringify(formIds),
+  );
 }

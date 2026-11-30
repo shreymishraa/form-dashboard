@@ -15,6 +15,126 @@ import { formatNameCell } from "../utils/nameFormatting";
 
 const pageSize = 25;
 
+const attendeeFieldDefinitions = [
+  {
+    key: "name",
+    label: "Name",
+    aliases: [
+      "name",
+      "full name",
+      "participant name",
+      "visitor name",
+      "attendee name",
+    ],
+  },
+  {
+    key: "campus",
+    label: "Campus",
+    aliases: ["campus", "campus name"],
+  },
+  {
+    key: "day",
+    label: "Day of Visit",
+    aliases: [
+      "day of visiting",
+      "day of visit",
+      "days of visit",
+      "visit day",
+      "day visited",
+    ],
+  },
+  {
+    key: "designation",
+    label: "Designation",
+    aliases: ["designation", "job title", "role"],
+  },
+];
+
+function normalizeColumnName(column) {
+  return String(column).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function resolveAttendeeFields(columns) {
+  const columnsByName = new Map(
+    columns.map((column) => [normalizeColumnName(column), column]),
+  );
+
+  return attendeeFieldDefinitions
+    .map((field) => ({
+      ...field,
+      column: field.aliases
+        .map((alias) => columnsByName.get(normalizeColumnName(alias)))
+        .find(Boolean),
+    }))
+    .filter((field) => field.column);
+}
+
+function countDistinctValues(records, column) {
+  if (!column) return null;
+  return new Set(
+    records
+      .map((record) => String(record[column] ?? "").trim())
+      .filter(Boolean)
+      .map((value) => value.toLocaleLowerCase()),
+  ).size;
+}
+
+function BreakdownChart({
+  title,
+  description,
+  data,
+  color,
+  valueName,
+  emptyMessage,
+  onSelect,
+}) {
+  return (
+    <article className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <h2 className="font-semibold text-gray-900">{title}</h2>
+      <p className="mt-1 text-sm text-gray-500">{description}</p>
+      <div className="mt-4 h-72">
+        {data.length === 0 ? (
+          <p className="flex h-full items-center justify-center text-sm text-gray-500">
+            {emptyMessage}
+          </p>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} layout="vertical" margin={{ left: 12, right: 20 }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis type="number" allowDecimals={false} />
+              <YAxis
+                type="category"
+                dataKey="label"
+                width={145}
+                tick={{ fontSize: 11 }}
+                tickFormatter={(label) =>
+                  String(label).length > 22
+                    ? `${String(label).slice(0, 19)}…`
+                    : label
+                }
+              />
+              <Tooltip />
+              <Bar
+                dataKey="count"
+                name={valueName}
+                fill={color}
+                cursor={onSelect ? "pointer" : "default"}
+                onClick={(datum) => {
+                  const point = datum?.payload ?? datum;
+                  const value = point?.filterValue ?? point?.label;
+                  if (onSelect && value !== undefined && value !== null) {
+                    onSelect(String(value));
+                  }
+                }}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function getErrorMessage(error, fallback) {
   return error.response?.data?.detail || error.message || fallback;
 }
@@ -47,12 +167,12 @@ function EventDashboard() {
   const [syncMessage, setSyncMessage] = useState("");
   const [isSyncing, setIsSyncing] = useState(false);
   const [analysis, setAnalysis] = useState(null);
-  const [groupBy, setGroupBy] = useState("");
   const [filters, setFilters] = useState([]);
   const [filterDraft, setFilterDraft] = useState({ column: "", value: "" });
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dataRevision, setDataRevision] = useState(0);
+  const [designationMergeRevision, setDesignationMergeRevision] = useState(0);
   const syncInProgress = useRef(false);
   const zohoAuthResult = new URLSearchParams(location.search).get("zoho");
   const googleAuthResult = new URLSearchParams(location.search).get("google");
@@ -83,7 +203,6 @@ function EventDashboard() {
           setFilters([]);
           setFilterDraft({ column: "", value: "" });
           setSearch("");
-          setGroupBy("");
           setPage(1);
           setDataRevision(0);
           setLoadError(null);
@@ -176,6 +295,30 @@ function EventDashboard() {
 
   const datasetId = event?.dataset_id;
 
+  useEffect(() => {
+    if (!datasetId) return undefined;
+
+    const updatedKey = `designation-merges-updated:${datasetId}`;
+    function refreshMergedDesignations() {
+      setAnalysis(null);
+      setPage(1);
+      setDesignationMergeRevision((revision) => revision + 1);
+    }
+    function handleStorage(event) {
+      if (event.key === updatedKey) refreshMergedDesignations();
+    }
+    function handleMergeUpdate(event) {
+      if (event.detail?.datasetId === datasetId) refreshMergedDesignations();
+    }
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("designation-merges-updated", handleMergeUpdate);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("designation-merges-updated", handleMergeUpdate);
+    };
+  }, [datasetId]);
+
   const syncEventData = useCallback(
     async (silent = false) => {
       if (!datasetId || syncInProgress.current) return;
@@ -232,7 +375,7 @@ function EventDashboard() {
       .post(
         `/api/datasets/${datasetId}/analytics`,
         {
-          group_by: groupBy || null,
+          group_by: null,
           filters: filtersForRequest,
           search,
         },
@@ -241,7 +384,6 @@ function EventDashboard() {
       .then(({ data }) => {
         setAnalysis(data);
         setErrorMessage("");
-        if (!groupBy && data.columns.length > 0) setGroupBy(data.columns[0]);
       })
       .catch((error) => {
         if (!axios.isCancel(error)) {
@@ -252,13 +394,34 @@ function EventDashboard() {
       });
 
     return () => controller.abort();
-  }, [datasetId, dataRevision, filtersForRequest, groupBy, search]);
+  }, [datasetId, dataRevision, designationMergeRevision, filtersForRequest, search]);
 
-  const columns = analysis?.columns ?? [];
   const records = analysis?.records ?? [];
+  const attendeeFields = useMemo(
+    () => resolveAttendeeFields(analysis?.columns ?? []),
+    [analysis],
+  );
+  const attendeeColumns = attendeeFields.map((field) => field.column);
+  const nameColumn = attendeeFields.find((field) => field.key === "name")?.column;
+  const campusColumn = attendeeFields.find((field) => field.key === "campus")?.column;
+  const dayColumn = attendeeFields.find((field) => field.key === "day")?.column;
+  const designationColumn = attendeeFields.find(
+    (field) => field.key === "designation",
+  )?.column;
+  const missingAttendeeFields = attendeeFieldDefinitions.filter(
+    (definition) =>
+      !attendeeFields.some((field) => field.key === definition.key),
+  );
+  const visualizations = analysis?.visualizations ?? {};
+  const nameChartData = (visualizations.name_counts ?? []).map(
+    ({ label, ...item }) => ({
+      ...item,
+      label: formatNameCell(nameColumn ?? "Name", label),
+      filterValue: label,
+    }),
+  );
   const pageCount = Math.max(1, Math.ceil(records.length / pageSize));
   const visibleRecords = records.slice((page - 1) * pageSize, page * pageSize);
-  const groupCounts = (analysis?.group_counts ?? []).slice(0, 20);
   const filterColumns = filters.map(({ column }) => column);
   const canAddFilter =
     filterDraft.column &&
@@ -270,11 +433,9 @@ function EventDashboard() {
     : event?.google_sheet_auth
       ? `Google Sheets API: ${event.google_sheet_tab_name || "worksheet"}`
       : "public Google Sheet";
-  const fieldLabel = isZohoSource ? "form field" : "sheet column";
 
   function resetExploration() {
     setAnalysis(null);
-    setGroupBy("");
     setFilters([]);
     setFilterDraft({ column: "", value: "" });
     setSearch("");
@@ -382,20 +543,20 @@ function EventDashboard() {
     setPage(1);
   }
 
-  function selectChartValue(value) {
-    if (!groupBy) return;
+  function applyChartFilter(column, value) {
+    if (!column) return;
     setFilters((current) => [
-      ...current.filter((filter) => filter.column !== groupBy),
-      { column: groupBy, value: String(value) },
+      ...current.filter((filter) => filter.column !== column),
+      { column, value: String(value) },
     ]);
     setPage(1);
   }
 
   function exportCsv() {
-    if (!analysis?.records.length) return;
+    if (!analysis?.records.length || attendeeColumns.length === 0) return;
     const exportRows = analysis.records.map((record) =>
       Object.fromEntries(
-        columns.map((column) => [
+        attendeeColumns.map((column) => [
           column,
           formatNameCell(column, record[column]),
         ]),
@@ -788,11 +949,11 @@ function EventDashboard() {
 
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {[
-              ["Registrations", analysis?.total_records],
-              ["Filtered records", analysis?.filtered_records],
-              ["Unique rows", analysis?.unique_count],
-              ["Duplicate rows", analysis?.duplicate_count],
-              ["Missing cells", analysis?.missing_cells],
+              ["Registrations", analysis?.filtered_records],
+              ["Unique attendees", countDistinctValues(records, nameColumn)],
+              ["Campuses", countDistinctValues(records, campusColumn)],
+              ["Designations", countDistinctValues(records, designationColumn)],
+              ["Visit days", countDistinctValues(records, dayColumn)],
             ].map(([label, value]) => (
               <article
                 key={label}
@@ -806,182 +967,186 @@ function EventDashboard() {
             ))}
           </section>
 
-          <section className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
-            <article className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    Explore any field
-                  </h2>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Choose a {fieldLabel} to group records. Select a bar to
-                    drill down into its matching rows.
-                  </p>
-                </div>
-                <label className="grid gap-1 text-xs font-medium text-gray-600 print:hidden">
-                  Group by
-                  <select
-                    value={groupBy}
-                    onChange={(formEvent) => {
-                      setGroupBy(formEvent.target.value);
-                      setPage(1);
-                    }}
-                    className="min-w-48 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-normal"
-                  >
-                    {columns.map((column) => (
-                      <option key={column} value={column}>
-                        {column}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {groupCounts.length ? (
-                <div className="mt-4 h-80 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={groupCounts}
-                      layout="vertical"
-                      margin={{ top: 4, right: 24, bottom: 4, left: 12 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis type="number" allowDecimals={false} />
-                      <YAxis
-                        type="category"
-                        dataKey="label"
-                        width={150}
-                        tick={{ fontSize: 11 }}
-                      />
-                      <Tooltip />
-                      <Bar
-                        dataKey="count"
-                        name="Registrations"
-                        fill="#2563eb"
-                        cursor="pointer"
-                        onClick={(datum) => {
-                          const point = datum?.payload ?? datum;
-                          if (point?.label !== undefined) {
-                            selectChartValue(point.label);
-                          }
-                        }}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <p className="mt-6 text-sm text-gray-500">
-                  {analysis ? "No values to chart for this selection." : "Loading chart…"}
-                </p>
-              )}
-            </article>
+          {analysis && missingAttendeeFields.length > 0 && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              This source does not include {missingAttendeeFields.map((field) => field.label).join(", ")}. Add the missing field{missingAttendeeFields.length > 1 ? "s" : ""} to the connected form to include it in this dashboard.
+            </p>
+          )}
 
-            <article className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Drill-down filters
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-xl font-semibold text-gray-900">
+                Event analytics
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Add exact matches for any {fieldLabel}s. Use “(Not provided)”
-                to find blank cells.
+                A focused view of attendee names, campuses, visit days, and
+                designations. Select a campus, designation, or name bar to
+                filter the attendee directory.
               </p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_auto] xl:grid-cols-1">
-                <select
-                  aria-label="Filter field"
-                  value={filterDraft.column}
-                  onChange={(formEvent) =>
-                    setFilterDraft((current) => ({
-                      ...current,
-                      column: formEvent.target.value,
-                    }))
-                  }
-                  className="min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="">Choose field</option>
-                  {columns
-                    .filter((column) => !filterColumns.includes(column))
-                    .map((column) => (
-                      <option key={column} value={column}>
-                        {column}
-                      </option>
-                    ))}
-                </select>
-                <input
-                  aria-label="Filter value"
-                  value={filterDraft.value}
-                  onChange={(formEvent) =>
-                    setFilterDraft((current) => ({
-                      ...current,
-                      value: formEvent.target.value,
-                    }))
-                  }
-                  onKeyDown={(formEvent) => {
-                    if (formEvent.key === "Enter") {
-                      formEvent.preventDefault();
-                      addFilter();
-                    }
-                  }}
-                  placeholder="Exact value"
-                  className="min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  disabled={!canAddFilter}
-                  onClick={addFilter}
-                  className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Add
-                </button>
-              </div>
-              {filters.length > 0 && (
-                <ul className="mt-4 space-y-2">
-                  {filters.map(({ column, value }) => (
-                    <li
-                      key={column}
-                      className="flex items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-sm"
-                    >
-                      <span className="min-w-0 break-words text-blue-950">
-                        <strong>{column}</strong>: {value}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${column} filter`}
-                        onClick={() => {
-                          setFilters((current) =>
-                            current.filter((filter) => filter.column !== column),
-                          );
-                          setPage(1);
-                        }}
-                        className="shrink-0 font-medium text-blue-700 hover:text-blue-900 print:hidden"
-                      >
-                        Remove
-                      </button>
-                    </li>
+            </div>
+            <div className="grid gap-6 xl:grid-cols-2">
+              <BreakdownChart
+                title="Unique attendees by day"
+                description="Distinct named attendees; a multi-day registration counts on each listed day."
+                data={visualizations.daily_visitors ?? []}
+                color="#0ea5e9"
+                valueName="Attendees"
+                emptyMessage={
+                  analysis
+                    ? "This chart needs Name and Day of Visit fields."
+                    : "Loading event analytics…"
+                }
+              />
+              <BreakdownChart
+                title="Registrations by designation"
+                description="The ten most common designations in the current results."
+                data={visualizations.designation_counts ?? []}
+                color="#7c3aed"
+                valueName="Registrations"
+                emptyMessage={
+                  analysis ? "No designation values available." : "Loading event analytics…"
+                }
+                onSelect={
+                  designationColumn
+                    ? (value) => applyChartFilter(designationColumn, value)
+                    : undefined
+                }
+              />
+              <BreakdownChart
+                title="Registrations by campus"
+                description="The ten most common campuses in the current results."
+                data={visualizations.campus_counts ?? []}
+                color="#0f766e"
+                valueName="Registrations"
+                emptyMessage={
+                  analysis ? "No campus values available." : "Loading event analytics…"
+                }
+                onSelect={
+                  campusColumn
+                    ? (value) => applyChartFilter(campusColumn, value)
+                    : undefined
+                }
+              />
+              <BreakdownChart
+                title="Top attendee names"
+                description="The ten most frequently registered nonblank names."
+                data={nameChartData}
+                color="#d97706"
+                valueName="Registrations"
+                emptyMessage={
+                  analysis ? "No attendee names available." : "Loading event analytics…"
+                }
+                onSelect={
+                  nameColumn ? (value) => applyChartFilter(nameColumn, value) : undefined
+                }
+              />
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-semibold text-gray-900">Filter attendees</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Add exact matches for the four attendee fields. Use “(Not provided)”
+              to find blank cells.
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_auto]">
+              <select
+                aria-label="Filter field"
+                value={filterDraft.column}
+                onChange={(formEvent) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    column: formEvent.target.value,
+                  }))
+                }
+                className="min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Choose attendee field</option>
+                {attendeeFields
+                  .filter((field) => !filterColumns.includes(field.column))
+                  .map((field) => (
+                    <option key={field.column} value={field.column}>
+                      {field.label}
+                    </option>
                   ))}
-                </ul>
-              )}
-              {filters.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilters([]);
-                    setPage(1);
-                  }}
-                  className="mt-3 text-sm font-medium text-blue-700 hover:text-blue-900 print:hidden"
-                >
-                  Clear all filters
-                </button>
-              )}
-            </article>
+              </select>
+              <input
+                aria-label="Filter value"
+                value={filterDraft.value}
+                onChange={(formEvent) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    value: formEvent.target.value,
+                  }))
+                }
+                onKeyDown={(formEvent) => {
+                  if (formEvent.key === "Enter") {
+                    formEvent.preventDefault();
+                    addFilter();
+                  }
+                }}
+                placeholder="Exact value"
+                className="min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm"
+              />
+              <button
+                type="button"
+                disabled={!canAddFilter}
+                onClick={addFilter}
+                className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Add filter
+              </button>
+            </div>
+            {filters.length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {filters.map(({ column, value }) => (
+                  <li
+                    key={column}
+                    className="flex items-center gap-2 rounded-md bg-blue-50 px-3 py-2 text-sm"
+                  >
+                    <span className="break-words text-blue-950">
+                      <strong>{attendeeFields.find((field) => field.column === column)?.label ?? column}</strong>: {value}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${column} filter`}
+                      onClick={() => {
+                        setFilters((current) =>
+                          current.filter((filter) => filter.column !== column),
+                        );
+                        setPage(1);
+                      }}
+                      className="font-medium text-blue-700 hover:text-blue-900 print:hidden"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {filters.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilters([]);
+                  setPage(1);
+                }}
+                className="mt-3 text-sm font-medium text-blue-700 hover:text-blue-900 print:hidden"
+              >
+                Clear all filters
+              </button>
+            )}
           </section>
 
           <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-gray-200 p-5">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">
-                  Event registrations
+                  Attendee directory
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Showing {analysis?.filtered_records ?? "…"} matching rows from{" "}
-                  {analysis?.total_records ?? "…"} registrations.
+                  Showing {analysis?.filtered_records ?? "…"} matching attendee
+                  records from {analysis?.total_records ?? "…"} registrations.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 print:hidden">
@@ -992,74 +1157,31 @@ function EventDashboard() {
                     setSearch(formEvent.target.value);
                     setPage(1);
                   }}
-                  placeholder="Search every field"
-                  aria-label="Search every field"
+                  placeholder="Search attendees"
+                  aria-label="Search attendee fields"
                   className="rounded-md border border-gray-300 px-3 py-2 text-sm"
                 />
                 <button
                   type="button"
                   onClick={exportCsv}
-                  disabled={!analysis?.records.length}
+                  disabled={!analysis?.records.length || attendeeColumns.length === 0}
                   className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   Export filtered CSV
                 </button>
               </div>
             </div>
-            {analysis?.numeric_summary?.length > 0 && (
-              <details open className="border-b border-gray-200 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-semibold text-gray-800">
-                  Numeric summaries
-                </summary>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="min-w-full text-left text-xs">
-                    <thead className="text-gray-500">
-                      <tr>
-                        {["Field", "Count", "Sum", "Mean", "Median", "Min", "Max"].map(
-                          (label) => (
-                            <th key={label} className="px-3 py-2 font-medium">
-                              {label}
-                            </th>
-                          ),
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {analysis.numeric_summary.map((summary) => (
-                        <tr key={summary.column} className="border-t border-gray-100">
-                          <td className="px-3 py-2 font-medium">{summary.column}</td>
-                          {[
-                            summary.count,
-                            summary.sum,
-                            summary.mean,
-                            summary.median,
-                            summary.min,
-                            summary.max,
-                          ].map((value, index) => (
-                            <td key={`${summary.column}-${index}`} className="px-3 py-2">
-                              {typeof value === "number"
-                                ? Number(value.toFixed(2)).toLocaleString()
-                                : value}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            )}
             <div className="max-h-[36rem] overflow-auto registrations-scroll">
               <table className="min-w-full border-collapse text-left text-sm">
                 <thead className="sticky top-0 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                   <tr>
-                    {columns.map((column) => (
+                    {attendeeFields.map(({ column, label }) => (
                       <th
                         key={column}
                         scope="col"
                         className="whitespace-nowrap border-b border-gray-200 px-4 py-3 font-semibold"
                       >
-                        {column}
+                        {label}
                       </th>
                     ))}
                   </tr>
@@ -1067,7 +1189,7 @@ function EventDashboard() {
                 <tbody className="divide-y divide-gray-100">
                   {visibleRecords.map((record, rowIndex) => (
                     <tr key={`${page}-${rowIndex}`} className="hover:bg-gray-50">
-                      {columns.map((column) => (
+                      {attendeeColumns.map((column) => (
                         <td
                           key={column}
                           className="max-w-72 px-4 py-3 text-gray-700"
@@ -1082,7 +1204,7 @@ function EventDashboard() {
                   {analysis && visibleRecords.length === 0 && (
                     <tr>
                       <td
-                        colSpan={Math.max(columns.length, 1)}
+                        colSpan={Math.max(attendeeColumns.length, 1)}
                         className="px-4 py-10 text-center text-gray-500"
                       >
                         No rows match these filters.

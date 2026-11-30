@@ -12,6 +12,7 @@ import Events from "./pages/Events";
 import Forms from "./pages/Forms";
 import DetailsForm from "./pages/DetailsForm";
 import ZohoEdLeadershipForm from "./pages/ZohoEdLeadershipForm";
+import ZohoCustomForm from "./pages/ZohoCustomForm";
 
 const Analytics = lazy(() => import("./pages/Analytics"));
 const EventDashboard = lazy(() => import("./pages/EventDashboard"));
@@ -65,6 +66,7 @@ function App() {
             path="/forms/ed-leadership"
             element={<ZohoEdLeadershipForm />}
           />
+          <Route path="/forms/custom/:formId" element={<ZohoCustomForm />} />
 
           <Route
             path="/analytics"

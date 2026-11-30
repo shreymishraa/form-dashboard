@@ -1,9 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaCheckCircle, FaExternalLinkAlt, FaWpforms } from "react-icons/fa";
+import {
+  FaCheckCircle,
+  FaExternalLinkAlt,
+  FaPlus,
+  FaTrash,
+  FaWpforms,
+} from "react-icons/fa";
 import {
   edLeadershipZohoFormStorageKey,
+  getCustomZohoForms,
+  getHiddenDefaultZohoForms,
   isPublicZohoFormUrl,
+  saveCustomZohoForms,
+  saveHiddenDefaultZohoForms,
 } from "../utils/zohoForms";
 
 function Forms() {
@@ -16,6 +26,13 @@ function Forms() {
     },
   );
   const [zohoUrl, setZohoUrl] = useState(savedZohoUrl);
+  const [customForms, setCustomForms] = useState(() => getCustomZohoForms());
+  const [hiddenDefaultForms, setHiddenDefaultForms] = useState(() =>
+    getHiddenDefaultZohoForms(),
+  );
+  const [isAddingForm, setIsAddingForm] = useState(false);
+  const [newForm, setNewForm] = useState({ title: "", url: "" });
+  const [formPendingDeletion, setFormPendingDeletion] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
 
   function connectLeadershipForm(event) {
@@ -34,6 +51,58 @@ function Forms() {
     setErrorMessage("");
   }
 
+  function addCustomForm(event) {
+    event.preventDefault();
+    const title = newForm.title.trim();
+    const url = newForm.url.trim();
+    if (!title) {
+      setErrorMessage("Enter a name for the form.");
+      return;
+    }
+    if (!isPublicZohoFormUrl(url)) {
+      setErrorMessage(
+        "Enter a public Zoho form link, not a report link. The URL must contain /form/ and /formperma/.",
+      );
+      return;
+    }
+
+    const nextForms = [
+      ...customForms,
+      {
+        id: window.crypto?.randomUUID?.() ?? `${Date.now()}`,
+        title,
+        url,
+      },
+    ];
+    saveCustomZohoForms(nextForms);
+    setCustomForms(nextForms);
+    setNewForm({ title: "", url: "" });
+    setIsAddingForm(false);
+    setErrorMessage("");
+  }
+
+  function deleteForm() {
+    if (!formPendingDeletion) return;
+    if (formPendingDeletion.custom) {
+      const nextForms = customForms.filter(
+        (form) => form.id !== formPendingDeletion.id,
+      );
+      saveCustomZohoForms(nextForms);
+      setCustomForms(nextForms);
+    } else {
+      const nextHiddenForms = [...hiddenDefaultForms, formPendingDeletion.id];
+      saveHiddenDefaultZohoForms(nextHiddenForms);
+      setHiddenDefaultForms(nextHiddenForms);
+    }
+    setFormPendingDeletion(null);
+  }
+
+  function disconnectLeadershipForm() {
+    window.localStorage.removeItem(edLeadershipZohoFormStorageKey);
+    setSavedZohoUrl("");
+    setZohoUrl("");
+  }
+
   const forms = [
     {
       id: "details",
@@ -49,21 +118,89 @@ function Forms() {
       route: "/forms/ed-leadership",
       connected: Boolean(savedZohoUrl),
     },
-  ];
+    ...customForms.map((form) => ({
+      ...form,
+      route: `/forms/custom/${form.id}`,
+      connected: true,
+      custom: true,
+      description: "Connected public Zoho form.",
+    })),
+  ].filter((form) => form.custom || !hiddenDefaultForms.includes(form.id));
 
   return (
     <main className="min-h-screen">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">All Forms</h1>
-        <p className="mt-2 text-gray-500">
-          Connect public Zoho forms and open them from this workspace.
-        </p>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">All Forms</h1>
+          <p className="mt-2 text-gray-500">
+            Connect public Zoho forms and open them from this workspace.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setIsAddingForm((current) => !current);
+            setErrorMessage("");
+          }}
+          className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+        >
+          <FaPlus aria-hidden="true" />
+          Add form
+        </button>
       </header>
 
       {errorMessage && (
         <p className="mb-6 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
           {errorMessage}
         </p>
+      )}
+
+      {isAddingForm && (
+        <form
+          onSubmit={addCustomForm}
+          className="mb-6 grid gap-4 rounded-xl border border-blue-200 bg-blue-50 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] md:items-end"
+        >
+          <label className="grid gap-1 text-sm font-medium text-gray-700">
+            Form name
+            <input
+              required
+              value={newForm.title}
+              onChange={(event) =>
+                setNewForm((current) => ({ ...current, title: event.target.value }))
+              }
+              placeholder="e.g. Visitor Registration"
+              className="rounded-md border border-gray-300 bg-white px-3 py-2 font-normal"
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-gray-700">
+            Public Zoho form URL
+            <input
+              required
+              type="url"
+              value={newForm.url}
+              onChange={(event) =>
+                setNewForm((current) => ({ ...current, url: event.target.value }))
+              }
+              placeholder="https://forms.zohopublic.com/.../form/.../formperma/..."
+              className="rounded-md border border-gray-300 bg-white px-3 py-2 font-normal"
+            />
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+            >
+              Add form
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAddingForm(false)}
+              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
       )}
 
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -120,7 +257,28 @@ function Forms() {
                   Copy the public form link from Zoho Forms. This is not the
                   report link used to import submissions.
                 </p>
+                {savedZohoUrl && (
+                  <button
+                    type="button"
+                    onClick={disconnectLeadershipForm}
+                    className="w-full rounded-md px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                  >
+                    Disconnect form link
+                  </button>
+                )}
               </form>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setFormPendingDeletion(form)}
+              className="mb-4 flex w-full items-center justify-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+            >
+              <FaTrash aria-hidden="true" />
+              Delete form
+            </button>
+            {form.custom && (
+              <p className="mb-4 text-xs text-gray-500">Saved in this browser.</p>
             )}
 
             <button
@@ -139,6 +297,40 @@ function Forms() {
           </article>
         ))}
       </section>
+
+      {formPendingDeletion && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-form-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+        >
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <h2 id="delete-form-title" className="text-lg font-semibold text-gray-900">
+              Delete {formPendingDeletion.title}?
+            </h2>
+            <p className="mt-2 text-sm text-gray-600">
+              This removes {formPendingDeletion.custom ? "the saved form link" : "this form card"} from this browser. It does not delete the form or its submissions in Zoho.
+            </p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setFormPendingDeletion(null)}
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={deleteForm}
+                className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+              >
+                Delete form
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
