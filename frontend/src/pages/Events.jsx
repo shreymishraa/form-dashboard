@@ -82,7 +82,7 @@ function Events() {
       <header>
         <h1 className="text-3xl font-bold text-gray-950">Events</h1>
         <p className="mt-2 text-gray-600">
-          Create an event, connect its public Google Sheet, and explore its
+          Create an event, connect its Zoho Form or Google Sheet, and explore its
           registrations.
         </p>
       </header>
@@ -103,7 +103,7 @@ function Events() {
               Create an event
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Create this first, then connect its Google Sheet.
+              Create this first, then connect its data source.
             </p>
           </div>
           <label className="grid gap-1 text-sm font-medium text-gray-700">
@@ -179,7 +179,7 @@ function Events() {
           <div>
             <h2 className="text-xl font-semibold text-gray-900">Your events</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Each event keeps its sheet connection and dashboard separate.
+              Each event keeps its data connection and dashboard separate.
             </p>
           </div>
           {isLoading ? (
@@ -225,8 +225,12 @@ function Events() {
                         }
                       >
                         {item.dataset_id
-                          ? "Google Sheet connected"
-                          : "Sheet not connected"}
+                          ? item.source_type === "zoho"
+                            ? `Zoho Form connected${item.zoho_form_name ? `: ${item.zoho_form_name}` : ""}`
+                            : item.google_sheet_auth
+                              ? "Google Sheet connected"
+                              : "Google Sheet connected"
+                          : "Source not connected"}
                       </span>
                       {item.last_synced_at && (
                         <span className="mt-1 block text-xs text-gray-500">
@@ -239,7 +243,7 @@ function Events() {
                     to={`/events/${item.id}`}
                     className="mt-5 inline-flex justify-center rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
                   >
-                    {item.dataset_id ? "Open dashboard" : "Connect sheet"}
+                    {item.dataset_id ? "Open dashboard" : "Connect source"}
                   </Link>
                 </article>
               ))}

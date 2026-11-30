@@ -2301,7 +2301,8 @@ def list_events() -> list[dict[str, Any]]:
             """
             SELECT id, title, event_date, location, description,
                    google_sheet_url, google_sheet_id, google_sheet_gid,
-                   google_sheet_published, google_sheet_hash, zoho_form_id,
+                   google_sheet_published, google_sheet_hash, google_sheet_tab_name,
+                   google_sheet_auth, zoho_form_id,
                    zoho_form_api_name, zoho_form_name, zoho_form_hash, dataset_id,
                    last_synced_at, last_sync_error, created_at
             FROM events
@@ -2342,6 +2343,29 @@ def create_event(request: EventCreateRequest) -> dict[str, Any]:
 @app.get("/api/events/{event_id}")
 def event_detail(event_id: uuid.UUID) -> dict[str, Any]:
     return serialize_event(get_event(event_id))
+
+
+@app.delete("/api/events/{event_id}", status_code=204)
+def delete_event(event_id: uuid.UUID):
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT id, dataset_id FROM events WHERE id = %s", (event_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Event not found.")
+        dataset_id = row["dataset_id"]
+        if dataset_id is not None:
+            connection.execute(
+                "DELETE FROM dataset_rows WHERE dataset_id = %s", (dataset_id,)
+            )
+            connection.execute(
+                "DELETE FROM designation_aliases WHERE dataset_id = %s",
+                (dataset_id,),
+            )
+            connection.execute(
+                "DELETE FROM datasets WHERE id = %s", (dataset_id,)
+            )
+        connection.execute("DELETE FROM events WHERE id = %s", (event_id,))
 
 
 @app.get("/api/google/status")
