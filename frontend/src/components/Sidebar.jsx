@@ -8,7 +8,7 @@ import {
   FaCog
 } from "react-icons/fa";
 
-function Sidebar() {
+function Sidebar({ isOpen, onClose }) {
 
   const menuItems = [
     {
@@ -39,7 +39,21 @@ function Sidebar() {
   ];
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-slate-900 p-5 text-white print:hidden">
+    <>
+      {isOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden print:hidden"
+          onClick={onClose}
+        />
+      )}
+      <aside
+        aria-label="Main navigation"
+        className={`fixed inset-y-0 left-0 z-50 h-[100dvh] w-64 overflow-y-auto bg-slate-900 p-5 text-white shadow-xl transition-transform duration-200 lg:translate-x-0 lg:shadow-none print:hidden ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
 
       {/* Logo */}
       <h1 className="mb-10 text-2xl font-bold">
@@ -55,6 +69,7 @@ function Sidebar() {
             key={item.name}
             to={item.path}
             end={item.path === "/" || item.path === "/imports"}
+            onClick={onClose}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-lg px-4 py-3 transition ${
                 isActive
@@ -74,7 +89,8 @@ function Sidebar() {
 
       </nav>
 
-    </aside>
+      </aside>
+    </>
   );
 }
 

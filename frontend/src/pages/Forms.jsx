@@ -131,7 +131,7 @@ function Forms() {
     <main className="min-h-screen">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">All Forms</h1>
+          <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">All Forms</h1>
           <p className="mt-2 text-gray-500">
             Connect public Zoho forms and open them from this workspace.
           </p>
@@ -142,7 +142,7 @@ function Forms() {
             setIsAddingForm((current) => !current);
             setErrorMessage("");
           }}
-          className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 sm:w-auto"
         >
           <FaPlus aria-hidden="true" />
           Add form
@@ -209,12 +209,12 @@ function Forms() {
             key={form.id}
             className="flex flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
           >
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex items-start justify-between gap-3">
               <div className="rounded-lg bg-blue-100 p-4 text-2xl text-blue-600">
                 <FaWpforms />
               </div>
               <span
-                className={`flex items-center gap-2 rounded-full px-3 py-1 text-sm ${
+                className={`max-w-[12rem] text-center flex items-center gap-2 rounded-full px-3 py-1 text-sm ${
                   form.connected
                     ? "bg-green-100 text-green-700"
                     : "bg-amber-100 text-amber-800"
@@ -305,7 +305,7 @@ function Forms() {
           aria-labelledby="delete-form-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
         >
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 shadow-xl sm:p-6">
             <h2 id="delete-form-title" className="text-lg font-semibold text-gray-900">
               Delete {formPendingDeletion.title}?
             </h2>

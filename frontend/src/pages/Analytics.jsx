@@ -253,7 +253,7 @@ function Analytics({ datasetId }) {
 
   if (!datasetId) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl py-6 sm:py-10">
         <h1 className="text-2xl font-bold text-gray-900">Analytics</h1>
         <p className="mt-3 text-gray-600">
           Select or import a dataset on Data Imports to see its analytics.
@@ -269,7 +269,7 @@ function Analytics({ datasetId }) {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl space-y-6 py-4 sm:py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Data Analytics</h1>

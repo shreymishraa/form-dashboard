@@ -599,7 +599,7 @@ function EventDashboard() {
           <Link to="/" className="text-sm font-medium text-blue-700 print:hidden">
             ← All events
           </Link>
-          <h1 className="mt-2 text-3xl font-bold text-gray-950">
+          <h1 className="mt-2 text-2xl font-bold text-gray-950 sm:text-3xl">
             {event.title}
           </h1>
           <p className="mt-1 text-sm text-gray-600">
@@ -683,7 +683,7 @@ function EventDashboard() {
       )}
 
       {!datasetId || isChangingSource ? (
-        <section className="max-w-3xl space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="max-w-3xl space-y-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
           <div>
             <h2 className="text-xl font-semibold text-gray-900">
               {datasetId ? "Change event data source" : "Connect event data"}
@@ -1214,7 +1214,7 @@ function EventDashboard() {
                 </tbody>
               </table>
             </div>
-            <div className="flex items-center justify-between border-t border-gray-200 px-5 py-3 text-sm text-gray-600 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-600 sm:px-5 print:hidden">
               <span>
                 Page {page} of {pageCount}
               </span>

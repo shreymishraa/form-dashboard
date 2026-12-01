@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+html {
+  min-width: 320px;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
 @media print {
   @page {
     margin: 12mm;

@@ -444,15 +444,15 @@ function Dashboard({ activeDatasetId, setActiveDatasetId }) {
   );
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl space-y-6 py-4 sm:space-y-8 sm:py-8">
       <header>
-        <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
+        <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">Dashboard</h1>
         <p className="mt-2 text-gray-500">
           Import, clean, and analyze event registration data.
         </p>
       </header>
 
-      <section className="rounded-xl bg-white p-6 shadow-sm">
+      <section className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
         <h2 className="text-xl font-semibold text-gray-800">Import data</h2>
         <p className="mt-2 text-sm text-gray-500">
           CSV and XLSX files are processed by Python and saved in PostgreSQL.
@@ -519,7 +519,7 @@ function Dashboard({ activeDatasetId, setActiveDatasetId }) {
         )}
       </section>
 
-      <section className="rounded-xl bg-white p-6 shadow-sm">
+      <section className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-gray-800">

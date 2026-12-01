@@ -83,9 +83,9 @@ function Events() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8">
+    <main className="mx-auto max-w-7xl space-y-6 sm:space-y-8">
       <header>
-        <h1 className="text-3xl font-bold text-gray-950">Events</h1>
+        <h1 className="text-2xl font-bold text-gray-950 sm:text-3xl">Events</h1>
         <p className="mt-2 text-gray-600">
           Create an event, connect its Zoho Form or Google Sheet, and explore its
           registrations.
@@ -101,7 +101,7 @@ function Events() {
       <section className="grid gap-6 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.5fr)]">
         <form
           onSubmit={createEvent}
-          className="h-fit space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+          className="h-fit space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <div>
             <h2 className="text-xl font-semibold text-gray-900">

@@ -50,7 +50,7 @@ function ZohoEdLeadershipForm() {
           src={formUrl}
           loading="lazy"
           referrerPolicy="strict-origin-when-cross-origin"
-          className="min-h-[850px] w-full border-0"
+          className="h-[calc(100dvh-10rem)] min-h-[600px] w-full border-0 sm:min-h-[850px]"
         />
       </div>
     </main>
